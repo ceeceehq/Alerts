@@ -21,6 +21,7 @@ import smtplib
 import sys
 import time
 import urllib.request
+from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -32,6 +33,7 @@ SEARCHES = {
 RENAMED = {"London cats, 5 Jan–29 Mar 2027": "London cats, March 2027"}
 BASE = "https://www.trustedhousesitters.com"
 MAX_PAGES = 10
+MAX_DAYS = 17  # longest sit worth an alert: 2.5 weeks
 SEEN_FILE = Path(__file__).with_name("seen.json")
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/128.0 Safari/537.36")
@@ -154,11 +156,23 @@ def save_seen(seen):
     SEEN_FILE.write_text(json.dumps({n: sorted(ids) for n, ids in seen.items()}, indent=1) + "\n")
 
 
+def short_enough(l):
+    """True if at least one of the listing's open sits lasts MAX_DAYS or less."""
+    for a in l.get("openAssignments", []):
+        try:
+            days = (date.fromisoformat(a["endDate"][:10]) - date.fromisoformat(a["startDate"][:10])).days
+        except (KeyError, ValueError):
+            return True  # dates unreadable: alert rather than miss it
+        if days <= MAX_DAYS:
+            return True
+    return not l.get("openAssignments")
+
+
 def check(name, q, seen, dry_run):
     listings = fetch_all(q)
     first_run = name not in seen
     known = seen.get(name, set())
-    new = [l for l in listings if l["id"] not in known]
+    new = [l for l in listings if l["id"] not in known and short_enough(l)]
     print(f"[{name}] {len(listings)} listings, {len(new)} new"
           f"{' (first run: recording baseline)' if first_run else ''}")
 
