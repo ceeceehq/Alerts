@@ -26,8 +26,10 @@ from pathlib import Path
 
 # name -> the q= value from the search URL on trustedhousesitters.com
 SEARCHES = {
-    "London cats, March 2027": "eyJmaWx0ZXJzIjp7ImFjdGl2ZU1lbWJlcnNoaXAiOnRydWUsImFzc2lnbm1lbnRzIjp7ImRhdGVGcm9tIjoiMjAyNy0wMy0wNyIsImRhdGVUbyI6IjIwMjctMDMtMjkiLCJyZXZpZXdpbmciOmZhbHNlLCJjb25maXJtZWQiOmZhbHNlLCJkdXJhdGlvbkluRGF5cyI6eyJtaW5pbXVtIjo3fX0sInBldHMiOlt7InR5cGUiOiJkb2ciLCJleGNsdWRlIjp0cnVlfSx7InR5cGUiOiJjYXQiLCJleGNsdWRlIjpmYWxzZX0seyJ0eXBlIjoicmVwdGlsZSIsImV4Y2x1ZGUiOnRydWV9LHsidHlwZSI6ImhvcnNlIiwiZXhjbHVkZSI6dHJ1ZX0seyJ0eXBlIjoiZmlzaCIsImV4Y2x1ZGUiOnRydWV9LHsidHlwZSI6ImJpcmQiLCJleGNsdWRlIjp0cnVlfSx7InR5cGUiOiJwb3VsdHJ5IiwiZXhjbHVkZSI6dHJ1ZX0seyJ0eXBlIjoiZmFybSBhbmltYWwiLCJleGNsdWRlIjp0cnVlfSx7InR5cGUiOiJzbWFsbCBwZXQiLCJleGNsdWRlIjp0cnVlfV0sInNvcnRCeSI6WyJuZXdlc3QiXSwiZ2VvUG9pbnQiOnsibGF0aXR1ZGUiOjUxLjUwODUzLCJsb25naXR1ZGUiOi0wLjEyNTc0LCJkaXN0YW5jZSI6Ijcwa20ifX0sImZhY2V0cyI6W10sInNvcnQiOlt7InB1Ymxpc2hlZCI6ImRlc2MifV0sInBhZ2UiOjEsInJlc3VsdHNQZXJQYWdlIjoxMiwiZGVidWciOmZhbHNlLCJzdGF0cyI6W119",
+    "London cats, 5 Jan–29 Mar 2027": "eyJmaWx0ZXJzIjp7ImFjdGl2ZU1lbWJlcnNoaXAiOnRydWUsImFzc2lnbm1lbnRzIjp7ImRhdGVGcm9tIjoiMjAyNy0wMS0wNSIsImRhdGVUbyI6IjIwMjctMDMtMjkiLCJyZXZpZXdpbmciOmZhbHNlLCJjb25maXJtZWQiOmZhbHNlLCJkdXJhdGlvbkluRGF5cyI6eyJtaW5pbXVtIjo3fX0sInBldHMiOlt7InR5cGUiOiJkb2ciLCJleGNsdWRlIjp0cnVlfSx7InR5cGUiOiJjYXQiLCJleGNsdWRlIjpmYWxzZX0seyJ0eXBlIjoicmVwdGlsZSIsImV4Y2x1ZGUiOnRydWV9LHsidHlwZSI6ImhvcnNlIiwiZXhjbHVkZSI6dHJ1ZX0seyJ0eXBlIjoiZmlzaCIsImV4Y2x1ZGUiOnRydWV9LHsidHlwZSI6ImJpcmQiLCJleGNsdWRlIjp0cnVlfSx7InR5cGUiOiJwb3VsdHJ5IiwiZXhjbHVkZSI6dHJ1ZX0seyJ0eXBlIjoiZmFybSBhbmltYWwiLCJleGNsdWRlIjp0cnVlfSx7InR5cGUiOiJzbWFsbCBwZXQiLCJleGNsdWRlIjp0cnVlfV0sInNvcnRCeSI6WyJuZXdlc3QiXSwiZ2VvUG9pbnQiOnsibGF0aXR1ZGUiOjUxLjUwODUzLCJsb25naXR1ZGUiOi0wLjEyNTc0LCJkaXN0YW5jZSI6Ijcwa20ifX0sImZhY2V0cyI6W10sInNvcnQiOlt7InB1Ymxpc2hlZCI6ImRlc2MifV0sInBhZ2UiOjEsInJlc3VsdHNQZXJQYWdlIjoxMiwiZGVidWciOmZhbHNlLCJzdGF0cyI6W119",
 }
+# new name -> old name, for searches whose name changed
+RENAMED = {"London cats, 5 Jan–29 Mar 2027": "London cats, March 2027"}
 BASE = "https://www.trustedhousesitters.com"
 MAX_PAGES = 10
 SEEN_FILE = Path(__file__).with_name("seen.json")
@@ -113,7 +115,10 @@ def send_email(subject, text, body):
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = user
-    msg["To"] = (os.environ.get("ALERT_TO") or user).strip()
+    to = [(os.environ.get("ALERT_TO") or user).strip()]
+    # THS_EXTRA_TO: more addresses for house-sit alerts only, comma-separated
+    to += [a.strip() for a in os.environ.get("THS_EXTRA_TO", "").split(",") if a.strip()]
+    msg["To"] = ", ".join(to)
     msg.set_content(text)
     msg.add_alternative(body, subtype="html")
     host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
@@ -136,7 +141,13 @@ def load_seen():
     seen = json.loads(SEEN_FILE.read_text())
     if isinstance(seen, list):  # older format: one list for the original search
         seen = {next(iter(SEARCHES)): seen}
-    return {name: set(ids) for name, ids in seen.items()}
+    seen = {name: set(ids) for name, ids in seen.items()}
+    # A renamed search keeps its history, so its next run emails what's new
+    # instead of silently recording a fresh baseline.
+    for new_name, old_name in RENAMED.items():
+        if new_name not in seen and old_name in seen:
+            seen[new_name] = seen[old_name]
+    return seen
 
 
 def save_seen(seen):
