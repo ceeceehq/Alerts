@@ -28,7 +28,7 @@ jobs:
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       ALERT_TO: ${{ secrets.ALERT_TO }}
-      THS_EXTRA_TO: ${{ secrets.THS_EXTRA_TO }}
+      ALERT_EXTRA_TO: ${{ secrets.ALERT_EXTRA_TO }}
       CHECKS: 9          # checks per run
       INTERVAL: 180      # seconds between checks
     steps:

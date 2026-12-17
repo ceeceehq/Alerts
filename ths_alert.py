@@ -116,8 +116,8 @@ def send_email(subject, text, body):
     msg["Subject"] = subject
     msg["From"] = user
     to = [(os.environ.get("ALERT_TO") or user).strip()]
-    # THS_EXTRA_TO: more addresses for house-sit alerts only, comma-separated
-    to += [a.strip() for a in os.environ.get("THS_EXTRA_TO", "").split(",") if a.strip()]
+    # ALERT_EXTRA_TO: more addresses for house-sit alerts only, comma-separated
+    to += [a.strip() for a in os.environ.get("ALERT_EXTRA_TO", "").split(",") if a.strip()]
     msg["To"] = ", ".join(to)
     msg.set_content(text)
     msg.add_alternative(body, subtype="html")
