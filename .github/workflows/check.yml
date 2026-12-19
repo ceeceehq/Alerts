@@ -1,8 +1,10 @@
 name: Check TrustedHouseSitters
 
-# GitHub starts scheduled runs 10-20 minutes apart in practice, so each run
-# checks every 3 minutes for ~25 minutes. The concurrency group queues the next
-# run behind the current one, which keeps the checks roughly continuous.
+# GitHub only starts "every 15 minutes" schedules when it has spare capacity:
+# in December 2026 it ran this about every 4-6 hours. So each run now keeps
+# checking every 3 minutes for ~5h30m (close to GitHub's 6-hour job limit), and
+# the concurrency group queues the next scheduled run behind it, which keeps the
+# checks continuous however late GitHub starts them. Public repo: minutes are free.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -23,13 +25,13 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 355
     env:
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       ALERT_TO: ${{ secrets.ALERT_TO }}
       ALERT_EXTRA_TO: ${{ secrets.ALERT_EXTRA_TO }}
-      CHECKS: 9          # checks per run
+      CHECKS: 105        # checks per run (~5h30m incl. fetch time)
       INTERVAL: 180      # seconds between checks
     steps:
       - uses: actions/checkout@v4
